@@ -242,6 +242,19 @@
         <CustomAction Id="UninstallHookDeferred" BinaryRef="RustDll" DllEntry="UninstallHookDeferred" Execute="deferred"
                       Impersonate="yes" Return="ignore"/>
 
+        <!-- Machine hooks (Easel's fork): in a per-machine install the app's main exe runs once more as
+             SYSTEM, not impersonated, with the arguments veloapp-machine-install and the version before the
+             install hook, and veloapp-machine-uninstall and the version before the uninstall hook (each
+             with the double dash the other hooks' arguments have), for what needs the machine's scope:
+             HKLM, the system's folders. The app must handle both and exit; a failure never fails the
+             install or the uninstall. -->
+        <CustomAction Id="MachineInstallHookDeferred" Directory="INSTALLFOLDER"
+                      ExeCommand="&quot;[INSTALLFOLDER]current\[RustMainExeFileName]&quot; --veloapp-machine-install [RustAppVersion]"
+                      Execute="deferred" Impersonate="no" Return="ignore"/>
+        <CustomAction Id="MachineUninstallHookDeferred" Directory="INSTALLFOLDER"
+                      ExeCommand="&quot;[INSTALLFOLDER]current\[RustMainExeFileName]&quot; --veloapp-machine-uninstall [RustAppVersion]"
+                      Execute="deferred" Impersonate="no" Return="ignore"/>
+
         <!-- Channel promotion tag: reads the channel override from the MSI's own Authenticode
              signature and patches current\sq.version. Runs on install and repair; never fails
              the install. -->
@@ -268,6 +281,8 @@
                  in-app update, instead of the "install" hook. -->
             <Custom Action="SetInstallHookData" Before="InstallHookDeferred" Condition="NOT REMOVE AND NOT WIX_UPGRADE_DETECTED"/>
             <Custom Action="InstallHookDeferred" After="PatchChannelDeferred" Condition="NOT REMOVE AND NOT WIX_UPGRADE_DETECTED"/>
+            <Custom Action="MachineInstallHookDeferred" Before="InstallHookDeferred"
+                    Condition="ALLUSERS=1 AND NOT REMOVE AND NOT WIX_UPGRADE_DETECTED"/>
             <Custom Action="SetUpdatedHookData" Before="UpdatedHookDeferred" Condition="NOT REMOVE AND WIX_UPGRADE_DETECTED"/>
             <Custom Action="UpdatedHookDeferred" After="PatchChannelDeferred" Condition="NOT REMOVE AND WIX_UPGRADE_DETECTED"/>
             <!-- The app uninstall hook and per-user cleanup only run on a real uninstall, not when
@@ -277,6 +292,8 @@
                     Condition="(REMOVE=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE"/>
             <Custom Action="UninstallHookDeferred" Before="RemoveFiles"
                     Condition="(REMOVE=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE"/>
+            <Custom Action="MachineUninstallHookDeferred" Before="UninstallHookDeferred"
+                    Condition="ALLUSERS=1 AND (REMOVE=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE"/>
             <Custom Action="SetRustCleanupData" Before="RustCleanup" Condition="(REMOVE=&quot;ALL&quot;)"/>
             <Custom Action="RustCleanup" After="RemoveFiles" Condition="(REMOVE=&quot;ALL&quot;)"/>
             <Custom Action="SetUserRustCleanupData" Before="UserRustCleanup"
